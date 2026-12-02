@@ -6,10 +6,12 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from custom_components.zwave_multicast_group.commands import Command
 from custom_components.zwave_multicast_group.const import DOMAIN
 
 from .conftest import LEFT, MEMBERS, RIGHT, set_member
@@ -294,3 +296,44 @@ async def test_set_position(hass: HomeAssistant, zwave, multicast, one_by_one) -
     )
     assert multicast.call_args.kwargs["new_value"] == 50
     assert hass.states.get(GROUP).state == "closing"  # 100 -> 50
+
+
+async def test_device_class_needs_a_known_shared_value(hass: HomeAssistant, zwave) -> None:
+    await _setup_group(hass)
+    assert hass.states.get(GROUP).attributes["device_class"] == "window"
+    for entity_id in MEMBERS:
+        hass.states.async_set(
+            entity_id, "open", {"current_position": 100, "device_class": "made_up"}
+        )
+    await hass.async_block_till_done()
+    assert "device_class" not in hass.states.get(GROUP).attributes
+
+
+async def test_stop_with_no_stoppable_member_just_cancels(
+    hass: HomeAssistant, zwave, multicast, one_by_one
+) -> None:
+    entry = await _setup_group(hass)
+    for entity_id in MEMBERS:
+        hass.states.async_set(entity_id, "open", {"current_position": 100, "supported_features": 7})
+    await hass.async_block_till_done()
+    entity = entry.runtime_data.entity
+    await entity.async_stop_cover()
+    assert multicast.call_count == 0
+    assert one_by_one == []
+    assert hass.states.get(GROUP).attributes["last_command"] == "stop"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        (Command("cover", "stop", stop=True), ("stop_cover", {})),
+        (Command("cover", "open", level=100), ("open_cover", {})),
+        (Command("cover", "close", level=0), ("close_cover", {})),
+        (Command("cover", "set_position 40", level=40), ("set_cover_position", {"position": 40})),
+    ],
+)
+async def test_one_by_one_service_for_each_command(
+    hass: HomeAssistant, zwave, command: Command, expected: tuple[str, dict]
+) -> None:
+    entry = await _setup_group(hass)
+    assert entry.runtime_data.entity._one_by_one_call(command) == expected
