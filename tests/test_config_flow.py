@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.zwave_multicast_group.const import DOMAIN
 
 from .conftest import (
+    COLOR_BULB,
     DIM_A,
     DIM_B,
     FAN_A,
@@ -201,3 +202,42 @@ async def test_light_options_flow(hass: HomeAssistant, zwave) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["verify_delay"] == 9
+
+
+async def test_same_members_twice_aborts(hass: HomeAssistant, zwave) -> None:
+    await setup_group(hass, "cover", "Bonus Blinds", [LEFT, RIGHT])
+    result = await _start(hass, "cover")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Again", "entities": [RIGHT, LEFT], "travel_time": 45}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_same_members_in_another_group_type_is_fine(hass: HomeAssistant, zwave) -> None:
+    await setup_group(hass, "light", "Den", [DIM_A, DIM_B])
+    await setup_group(hass, "switch", "Plugs", [PLUG_A, PLUG_B])
+    result = await _start(hass, "light")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Den too", "entities": [DIM_A, DIM_B, COLOR_BULB],
+                            "verify_delay": 5}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_options_cant_copy_another_group(hass: HomeAssistant, zwave) -> None:
+    await setup_group(hass, "light", "Den", [DIM_A, DIM_B])
+    entry = await setup_group(hass, "light", "Den and bulb", [DIM_A, DIM_B, COLOR_BULB])
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"entities": [DIM_B, DIM_A], "verify_delay": 5}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "already_configured"}
+
+    # Saving its own members unchanged is fine.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"entities": [DIM_A, DIM_B, COLOR_BULB], "verify_delay": 6}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["verify_delay"] == 6
