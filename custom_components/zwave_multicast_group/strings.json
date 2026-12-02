@@ -133,7 +133,7 @@
   "issues": {
     "missing_members": {
       "title": "{group} has members that no longer exist",
-      "description": "The Z-Wave multicast group {group} can't find {members} any more, so it leaves them out of every command.\n\nThey were deleted, or their entity ID was changed. Open the group's options (Settings > Devices & services > Helpers > {group} > Configure) and pick the members again. This goes away once every member exists."
+      "description": "The Z-Wave multicast group {group} can't find {members} any more, so it leaves them out of every command.\n\nThey were deleted, or their entity ID was changed. Go to Settings > Devices & services > Z-Wave Multicast Group, pick Configure on {group} and choose the members again. This goes away once every member exists."
     }
   }
 }
