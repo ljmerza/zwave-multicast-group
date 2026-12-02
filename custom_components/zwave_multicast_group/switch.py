@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
+from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
+from homeassistant.const import ATTR_DEVICE_CLASS, SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -40,6 +40,17 @@ class ZwaveMulticastGroupSwitch(ZwaveMulticastGroupEntity, SwitchEntity):
         """On when any member is on (like HA's switch group)."""
         valid = self._valid_states()
         return any(s.state == STATE_ON for s in valid) if valid else None
+
+    @property
+    def device_class(self) -> SwitchDeviceClass | None:
+        """The members' device class (outlet or switch) when they all agree."""
+        classes = {s.attributes.get(ATTR_DEVICE_CLASS) for s in self._member_states()}
+        if len(classes) != 1 or not isinstance(device_class := classes.pop(), str):
+            return None
+        try:
+            return SwitchDeviceClass(device_class)
+        except ValueError:
+            return None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn every member on."""
