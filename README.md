@@ -127,7 +127,9 @@ Groups created by 0.1.x are migrated to cover groups on first start.
 
 To change the members, travel time or verify delay later, go to Settings → Devices & services
 → **Z-Wave Multicast Group** and pick **Configure** on the group's entry. The group reloads with
-the new settings. A second group of the same type with the same members is refused.
+the new settings. A second group of the same type with the same members is refused. Two
+groups that already share members (0.2.0 allowed it) keep working, and their settings can still
+be changed.
 
 ## Remove
 

@@ -241,3 +241,15 @@ async def test_options_cant_copy_another_group(hass: HomeAssistant, zwave) -> No
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["verify_delay"] == 6
+
+
+async def test_existing_duplicate_pair_stays_editable(hass: HomeAssistant, zwave) -> None:
+    """0.2.0 allowed two groups with the same members; their settings still save."""
+    await setup_group(hass, "cover", "Bonus Blinds", [LEFT, RIGHT], travel_time=45)
+    entry = await setup_group(hass, "cover", "Bonus Blinds 2", [LEFT, RIGHT], travel_time=45)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"entities": [RIGHT, LEFT], "travel_time": 30}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["travel_time"] == 30

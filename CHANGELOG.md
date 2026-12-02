@@ -17,7 +17,8 @@ and why each exemption applies). Existing groups keep their entity IDs, names an
 - A repair issue while a member is missing from the entity registry (deleted, or its entity ID
   changed). It clears once every member exists again.
 - One log line when a group goes unavailable and one when it's back.
-- A second group of the same type with the same members is refused.
+- A second group of the same type with the same members is refused. Existing pairs keep
+  working and their settings can still be changed.
 - The switch group mirrors its members' device class when they all agree, like the cover group.
 - `mypy --strict` in CI (settings in `mypy.ini`).
 - README sections on removing, supported devices, how the group updates, use cases, examples,

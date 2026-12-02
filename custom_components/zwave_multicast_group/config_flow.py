@@ -130,7 +130,12 @@ def validator(
             if error := _member_error(group_type, ent_reg.async_get(entity_id), entity_id):
                 raise SchemaFlowError(error)
         if isinstance(parent, OptionsFlow):
-            if _is_duplicate(parent.hass, group_type, entity_ids, parent.config_entry.entry_id):
+            # Only when the members change: 0.2.0 allowed duplicate pairs, and those
+            # still need their travel time / verify delay editable.
+            entry = parent.config_entry
+            if set(entity_ids) != set(entry.options.get(CONF_ENTITIES, ())) and _is_duplicate(
+                parent.hass, group_type, entity_ids, entry.entry_id
+            ):
                 raise SchemaFlowError("already_configured")
         elif _is_duplicate(parent.hass, group_type, entity_ids, None):
             raise AbortFlow("already_configured")
