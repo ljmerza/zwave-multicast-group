@@ -38,7 +38,7 @@ from .members import member_value, parse_unique_id
 try:  # HA 2026.10+ validates flow schemas with probatio (voluptuous fork, same API)
     import probatio as vol
 except ImportError:  # pragma: no cover - older HA
-    import voluptuous as vol
+    import voluptuous as vol  # type: ignore[no-redef]
 
 # Gates and garage doors open access to the house; they stay on their own controls.
 UNSAFE_COVER_CLASSES = frozenset({"gate", "garage"})

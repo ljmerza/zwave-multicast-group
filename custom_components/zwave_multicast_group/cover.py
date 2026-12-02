@@ -13,6 +13,7 @@ from typing import Any
 from homeassistant.components.cover import (
     ATTR_CURRENT_POSITION,
     ATTR_POSITION,
+    CoverDeviceClass,
     CoverEntity,
     CoverEntityFeature,
 )
@@ -102,10 +103,15 @@ class ZwaveMulticastGroupCover(ZwaveMulticastGroupEntity, CoverEntity):
         return features
 
     @property
-    def device_class(self) -> str | None:
+    def device_class(self) -> CoverDeviceClass | None:
         """The members' device class when they all agree."""
         classes = {s.attributes.get(ATTR_DEVICE_CLASS) for s in self._member_states()}
-        return classes.pop() if len(classes) == 1 else None
+        if len(classes) != 1 or not isinstance(device_class := classes.pop(), str):
+            return None
+        try:
+            return CoverDeviceClass(device_class)
+        except ValueError:
+            return None
 
     def _stoppable_members(self) -> list[str]:
         return [

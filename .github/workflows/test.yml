@@ -18,6 +18,20 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uvx ruff check .
 
+  mypy:
+    name: Mypy (strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      # Settings are in mypy.ini. Same pins as the pytest job.
+      - run: >-
+          uv run --no-project --python 3.14
+          --with pytest-homeassistant-custom-component==0.13.375
+          --with zwave-js-server-python==0.73.1
+          --with mypy
+          mypy
+
   pytest:
     name: Pytest
     runs-on: ubuntu-latest

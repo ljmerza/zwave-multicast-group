@@ -52,6 +52,9 @@ uv run --no-project --python 3.14 \
   --with pytest-homeassistant-custom-component==0.13.375 \
   --with zwave-js-server-python==0.73.1 pytest -q -p no:cacheprovider -W ignore::RuntimeWarning
 uv run --no-project --with ruff ruff check .
+uv run --no-project --python 3.14 \
+  --with pytest-homeassistant-custom-component==0.13.375 \
+  --with zwave-js-server-python==0.73.1 --with mypy mypy   # strict, settings in mypy.ini
 ```
 
 Pure modules alone: `uv run --no-project --with pytest pytest -q --noconftest
