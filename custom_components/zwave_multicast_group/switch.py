@@ -5,11 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import ZwaveMulticastGroupConfigEntry
 from .commands import Command
 from .const import CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY
 from .entity import ZwaveMulticastGroupEntity
@@ -19,7 +19,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: ZwaveMulticastGroupConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the multicast group switch."""
@@ -31,7 +31,7 @@ class ZwaveMulticastGroupSwitch(ZwaveMulticastGroupEntity, SwitchEntity):
 
     _group_domain = "switch"
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry) -> None:
         """Set up from the config entry options."""
         super().__init__(entry, int(entry.options.get(CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY)))
 

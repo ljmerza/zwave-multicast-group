@@ -26,9 +26,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import datetime
 import logging
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from zwave_js_server.client import Client
 from zwave_js_server.const import SET_VALUE_SUCCESS
@@ -37,7 +38,7 @@ from zwave_js_server.model.node import Node
 from zwave_js_server.model.value import ValueDataType
 from zwave_js_server.util.multicast import async_multicast_set_value
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -64,10 +65,14 @@ from .const import (
 from .members import (
     Member,
     member_value,
+    multicast_key,
     parse_unique_id,
     stop_value_ids,
     target_value_id,
 )
+
+if TYPE_CHECKING:
+    from . import ZwaveMulticastGroupConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,12 +90,16 @@ class _Resolved:
 class ZwaveMulticastGroupEntity(Entity):
     """Base for a group entity that drives its Z-Wave JS members with multicast."""
 
+    _attr_has_entity_name = True
     _attr_should_poll = False
     _group_domain: str  # "cover", "light", ... (the members' and the group's domain)
 
-    def __init__(self, entry: ConfigEntry, settle_time: float) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry, settle_time: float) -> None:
         """Set up from the config entry options."""
+        # No device: the group spans member devices, like HA's group helper. With no
+        # device the entity name is the whole friendly name, as before has_entity_name.
         self._attr_name = entry.title
+        self._entry = entry
         self._attr_unique_id = entry.entry_id
         self._entity_ids: list[str] = list(entry.options[CONF_ENTITIES])
         self._settle_time = settle_time
@@ -106,10 +115,15 @@ class ZwaveMulticastGroupEntity(Entity):
         self._last_verify: str | None = None
         self._multicast_failures = 0
 
+        self._seen_available = False
+        self._unavailable_logged = False
+
     # ------------------------------------------------------------------ lifecycle
 
     async def async_added_to_hass(self) -> None:
         """Follow the members' states."""
+        self._entry.runtime_data.entity = self
+        self._async_log_availability()
         self.async_on_remove(
             async_track_state_change_event(
                 self.hass, self._entity_ids, self._async_member_changed
@@ -119,10 +133,28 @@ class ZwaveMulticastGroupEntity(Entity):
     async def async_will_remove_from_hass(self) -> None:
         """Cancel the settle timer and any verify in flight."""
         self._cancel_timers()
+        if self._entry.runtime_data.entity is self:
+            self._entry.runtime_data.entity = None
 
     @callback
     def _async_member_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self._async_log_availability()
         self.async_write_ha_state()
+
+    @callback
+    def _async_log_availability(self) -> None:
+        """Log once when the group goes unavailable and once when it's back.
+
+        Not at start-up: members are often unavailable until Z-Wave JS has loaded.
+        """
+        if self.available:
+            if self._unavailable_logged:
+                _LOGGER.info("%s is available again", self.entity_id)
+                self._unavailable_logged = False
+            self._seen_available = True
+        elif self._seen_available and not self._unavailable_logged:
+            _LOGGER.info("%s is unavailable because none of its members are", self.entity_id)
+            self._unavailable_logged = True
 
     # ------------------------------------------------------------------ state
 
@@ -327,6 +359,22 @@ class ZwaveMulticastGroupEntity(Entity):
             await self._async_one_by_one(cmd, missed)
         except HomeAssistantError as err:
             _LOGGER.error("%s: re-send to %s failed: %s", self.entity_id, missed, err)
+
+    # ------------------------------------------------------------------ diagnostics
+
+    def diagnostics(self) -> dict[str, Any]:
+        """What the group would do right now: each member's Z-Wave value and batching."""
+        resolved = self._resolve()
+        return {
+            "entity_id": self.entity_id,
+            "available": self.available,
+            "attributes": self.extra_state_attributes,
+            "resolved_members": [
+                {**asdict(member), "multicast": multicast_key(member) is not None}
+                for member in resolved.members
+            ],
+            "unresolved_members": resolved.unresolved,
+        }
 
     # ------------------------------------------------------------------ helpers
 

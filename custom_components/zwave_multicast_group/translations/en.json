@@ -121,5 +121,11 @@
       "unsupported_member": "Every member must be a Z-Wave JS entity of this type that this group can multicast to (see the member list description).",
       "unsafe_member": "Gates and garage doors can't be grouped."
     }
+  },
+  "issues": {
+    "missing_members": {
+      "title": "{group} has members that no longer exist",
+      "description": "The Z-Wave multicast group {group} can't find {members} any more, so it leaves them out of every command.\n\nThey were deleted, or their entity ID was changed. Open the group's options (Settings > Devices & services > Helpers > {group} > Configure) and pick the members again. This goes away once every member exists."
+    }
   }
 }
