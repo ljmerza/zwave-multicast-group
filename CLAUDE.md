@@ -23,6 +23,11 @@ multicast frame so they act together. One config entry = one group of one domain
   import falls back to voluptuous on older HA.
 - `__init__.py`: forwards to the entry's one platform; `async_migrate_entry` turns 1.1
   entries (0.1.x, no `group_type`) into 1.2 cover groups.
+- `__init__.py` also keeps `entry.runtime_data.entity` (set while the entity is added) and raises
+  a `missing_members_<entry_id>` repair issue while a member is gone from the entity registry.
+  `diagnostics.py` reads the entity.
+- `quality_scale.yaml` holds every quality-scale rule (manifest says platinum). Hassfest doesn't
+  check it for custom integrations, so keep it honest when something changes.
 - Reaches into `zwave_js` via its config entry `runtime_data.client` (not a public API).
   Re-check on HA upgrades. `tests/test_parity.py` checks the copied conversions against
   HA's own code.
