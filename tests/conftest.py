@@ -5,11 +5,10 @@
 - switches 30/31: Binary Switch plugs
 - fans 40/41: Multilevel Switch fans; 42: a fan HA drives with a 3-speed table
 
-Run on the newest HA (2026.12.0) and the oldest supported (2026.10.0):
-  uv run --no-project --python 3.14 --with pytest-homeassistant==2026.12.0 \
-    --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 pytest -q
-  uv run --no-project --python 3.14 --with pytest-homeassistant-custom-component==0.13.371 \
-    --with zwave-js-server-python==0.73.1 pytest -q
+Run on the newest HA (requirements_test.txt, 2026.12.0) or the oldest supported
+(requirements_test_min.txt, 2026.10.0), one fresh venv per file:
+  uv venv -p 3.14 --clear .venv && uv pip install --prerelease allow -r requirements_test.txt
+  .venv/bin/pytest
 The harness pins homeassistant; see CLAUDE.md for what to bump together.
 """
 

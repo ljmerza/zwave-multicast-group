@@ -1,0 +1,6 @@
+# CI test dependencies for the oldest supported Home Assistant (hacs.json: 2026.10.0).
+# pytest-homeassistant-custom-component 0.13.371 pins homeassistant==2026.10.0, pytest and
+# its plugins; don't pin those separately.
+pytest-homeassistant-custom-component==0.13.371
+# The manifest requirement, at zwave_js's pin for this HA (the test hass doesn't install it).
+zwave-js-server-python==0.73.1
