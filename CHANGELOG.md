@@ -28,8 +28,9 @@ and why each exemption applies). Existing groups keep their entity IDs, names an
 
 - `zwave-js-server-python>=0.73.1` is declared in the manifest. Home Assistant already ships it
   for Z-Wave JS, so nothing new gets installed.
-- The group entity uses `has_entity_name`. It has no device, so the friendly name is still the
-  group's name.
+- Each group is now a service device named after the group, and the entity uses
+  `has_entity_name` with the device's name. The friendly name and entity ID don't change, and
+  deleting the group deletes the device.
 
 ## [0.2.0] - 2026-10-31
 

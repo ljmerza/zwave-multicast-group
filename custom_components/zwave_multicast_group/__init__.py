@@ -29,16 +29,16 @@ class ZwaveMulticastGroupData:
 type ZwaveMulticastGroupConfigEntry = ConfigEntry[ZwaveMulticastGroupData]
 
 
-def _platforms(entry: ConfigEntry) -> list[Platform]:
+def _platforms(entry: ZwaveMulticastGroupConfigEntry) -> list[Platform]:
     return [Platform(entry.options[CONF_GROUP_TYPE])]
 
 
-def _missing_members_issue_id(entry: ConfigEntry) -> str:
+def _missing_members_issue_id(entry: ZwaveMulticastGroupConfigEntry) -> str:
     return f"missing_members_{entry.entry_id}"
 
 
 @callback
-def _async_check_members(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _async_check_members(hass: HomeAssistant, entry: ZwaveMulticastGroupConfigEntry) -> None:
     """Raise a repair issue while members are gone from the entity registry.
 
     A member that was deleted, or whose entity ID was changed, silently drops out of the
@@ -105,10 +105,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: ZwaveMulticastGroupConf
     ir.async_delete_issue(hass, DOMAIN, _missing_members_issue_id(entry))
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.1 -> 1.2: every 0.1.x group was a cover group; record that as its group type."""
-    if entry.version > 1:
-        return False  # from a newer release; don't guess
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: ZwaveMulticastGroupConfigEntry
+) -> bool:
+    """1.1 -> 1.2: every 0.1.x group was a cover group; record that as its group type.
+
+    Home Assistant refuses an entry from a newer major version before it gets here.
+    """
     if entry.minor_version < 2:
         hass.config_entries.async_update_entry(
             entry,

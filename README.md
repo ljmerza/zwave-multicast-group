@@ -118,7 +118,7 @@ Home Assistant 2026.10.4 with zwave-js-server-python 0.73.1.
 Settings → Devices & services → Helpers → Create helper → **Z-Wave Multicast Group**, then
 pick **Cover group**, **Fan group**, **Light group** or **Switch group**:
 
-- **Name**: becomes the entity, e.g. `cover.bonus_room_blinds`.
+- **Name**: becomes the entity, e.g. `cover.bonus_room_blinds`, and the group's device.
 - **Members**: two or more Z-Wave JS entities of that type.
 - **Travel time** (covers): seconds the slowest member needs end to end (default 60).
 - **Verify delay** (lights, switches, fans): seconds before the delivery check (default 5).
@@ -134,7 +134,7 @@ be changed.
 ## Remove
 
 1. Settings → Devices & services → Helpers, open the group and pick **Delete**. Its entity
-   goes with it. The members aren't touched.
+   and device go with it. The members aren't touched.
 2. To remove the integration too, delete every group first, then remove **Z-Wave Multicast
    Group** in HACS, or delete `custom_components/zwave_multicast_group` for a manual install.
 3. Restart Home Assistant.

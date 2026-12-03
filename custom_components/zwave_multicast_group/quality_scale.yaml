@@ -66,10 +66,11 @@ rules:
 
   # Gold
   devices:
-    status: exempt
+    status: done
     comment: |
-      A helper, like Home Assistant's group helper. A group entity spans member
-      devices that already belong to Z-Wave JS, and isn't a device itself.
+      Each group is a service device (entry_type service) named after its entry. The
+      entity takes the device's name (name None), so the friendly name and entity ID
+      are the group's name, as before.
   diagnostics: done
   discovery:
     status: exempt
@@ -90,8 +91,8 @@ rules:
   dynamic-devices:
     status: exempt
     comment: |
-      The integration has no devices. Each config entry is one group entity, and
-      its members change through the options flow, which reloads the entry.
+      One static device per config entry (the group), created and removed with the
+      entry. Its members change through the options flow, which reloads the entry.
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default:
@@ -102,7 +103,8 @@ rules:
   entity-translations:
     status: exempt
     comment: |
-      The only entity is named by the user in the config flow (the entry title).
+      The only entity uses the device name (name None), and the device is named by
+      the user in the config flow (the entry title).
   exception-translations:
     status: exempt
     comment: |
@@ -123,7 +125,8 @@ rules:
   stale-devices:
     status: exempt
     comment: |
-      The integration has no devices.
+      One static device per config entry (the group), tied to the entry's lifecycle:
+      Home Assistant removes it with the entry.
 
   # Platinum
   async-dependency: done

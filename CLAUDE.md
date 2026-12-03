@@ -15,7 +15,8 @@ multicast frame so they act together. One config entry = one group of one domain
 - `entity.py`: the shared machinery every platform inherits. Resolve members → multicast
   per batch (one immediate retry) → one-by-one for the rest → settle time → poll →
   re-send one by one to members that missed. Stop: multicast, then the normal stop as a
-  backstop (no target to verify).
+  backstop (no target to verify). Each group is a service device named after the entry; the
+  entity has `name = None`, so it takes the device's name.
 - `cover.py`, `light.py`, `switch.py`, `fan.py`: state mirroring, building a `Command`, and the
   normal service that is the one-by-one equivalent (`_one_by_one_call`).
 - `config_flow.py`: `SchemaConfigFlowHandler` helper flow with a group-type menu, like HA's

@@ -43,6 +43,7 @@ from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
@@ -59,6 +60,7 @@ from .const import (
     ATTR_LAST_VERIFY,
     ATTR_MULTICAST_FAILURES,
     CONF_ENTITIES,
+    DOMAIN,
     VERIFY_REPORT_WAIT,
     ZWAVE_JS_DOMAIN,
 )
@@ -96,15 +98,19 @@ class ZwaveMulticastGroupEntity(Entity):
 
     def __init__(self, entry: ZwaveMulticastGroupConfigEntry, settle_time: float) -> None:
         """Set up from the config entry options."""
-        # No device: the group spans member devices, like HA's group helper. With no
-        # device the entity name is the whole friendly name, as before has_entity_name.
-        self._attr_name = entry.title
+        # Each group is a service device named after the entry, and the entity takes the
+        # device's name, so the friendly name and entity ID stay the group's name.
+        self._attr_name = None
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            entry_type=DeviceEntryType.SERVICE,
+        )
         self._entry = entry
         self._attr_unique_id = entry.entry_id
         self._entity_ids: list[str] = list(entry.options[CONF_ENTITIES])
         self._settle_time = settle_time
 
-        self._generation = 0  # bumped by every command; a stale verify gives up
         self._cancel_settle: Callable[[], None] | None = None
         self._verify_task: asyncio.Task[None] | None = None
         self._pending_verify: list[tuple[Member, Node]] = []
@@ -205,8 +211,7 @@ class ZwaveMulticastGroupEntity(Entity):
         entity_ids: list[str] | None = None,
     ) -> None:
         """Multicast ``cmd`` to every batch, one by one to the rest, then verify."""
-        self._generation += 1
-        self._cancel_timers()
+        self._cancel_timers()  # a newer command takes over: drop the old verify
         resolved = self._resolve(entity_ids)
         batches, singles = plan(cmd, resolved.members)
         one_by_one = [m.entity_id for m in singles] + resolved.unresolved
@@ -292,7 +297,6 @@ class ZwaveMulticastGroupEntity(Entity):
     @callback
     def _async_cancel(self, label: str) -> None:
         """Drop the command in flight (its settle window and verify)."""
-        self._generation += 1
         self._cancel_timers()
         self._pending_command = None
         self._last_command = label
@@ -318,14 +322,12 @@ class ZwaveMulticastGroupEntity(Entity):
         self.async_write_ha_state()
         if self._pending_verify and self._pending_command is not None:
             self._verify_task = self.hass.async_create_background_task(
-                self._async_verify(self._generation, self._pending_command, self._pending_verify),
+                self._async_verify(self._pending_command, self._pending_verify),
                 f"{self.entity_id} multicast verify",
             )
         self._pending_verify = []
 
-    async def _async_verify(
-        self, generation: int, cmd: Command, delivered: list[tuple[Member, Node]]
-    ) -> None:
+    async def _async_verify(self, cmd: Command, delivered: list[tuple[Member, Node]]) -> None:
         """Ask each multicast member for its real value; re-send to any that missed."""
         for member, node in delivered:
             try:
@@ -333,8 +335,6 @@ class ZwaveMulticastGroupEntity(Entity):
             except BaseZwaveJSServerError as err:
                 _LOGGER.debug("%s: poll of %s failed: %s", self.entity_id, member.entity_id, err)
         await asyncio.sleep(VERIFY_REPORT_WAIT)
-        if generation != self._generation:
-            return  # a newer command took over
 
         missed = []
         for member, _node in delivered:
