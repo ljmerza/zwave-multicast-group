@@ -112,3 +112,19 @@ async def test_newer_command_cancels_pending_verify(
     zwave.nodes[30].async_poll_value.assert_awaited_once()
     assert hass.states.get(GROUP).attributes["last_verify"] == "ok"
     assert member_calls == []
+
+
+async def test_device_class_when_members_agree(hass: HomeAssistant, zwave) -> None:
+    hass.states.async_set(PLUG_A, "off", {"device_class": "outlet"})
+    hass.states.async_set(PLUG_B, "off", {"device_class": "outlet"})
+    await _setup(hass)
+    assert hass.states.get(GROUP).attributes["device_class"] == "outlet"
+
+    hass.states.async_set(PLUG_B, "off", {"device_class": "switch"})
+    await hass.async_block_till_done()
+    assert "device_class" not in hass.states.get(GROUP).attributes
+
+    hass.states.async_set(PLUG_A, "off", {"device_class": "made_up"})
+    hass.states.async_set(PLUG_B, "off", {"device_class": "made_up"})
+    await hass.async_block_till_done()
+    assert "device_class" not in hass.states.get(GROUP).attributes

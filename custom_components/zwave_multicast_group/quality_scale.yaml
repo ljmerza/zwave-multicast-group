@@ -1,0 +1,139 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: |
+      The integration has no actions of its own. The group entity takes the standard
+      cover, light, switch and fan actions.
+  appropriate-polling:
+    status: exempt
+    comment: |
+      The group doesn't poll (should_poll is False). Its state follows the members'
+      state-change events. After a command it polls each multicast member's value
+      once, to check the unacknowledged frame arrived.
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: |
+      The integration has no actions of its own.
+  docs-conditions:
+    status: exempt
+    comment: |
+      The integration has no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: |
+      The integration has no triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup:
+    status: exempt
+    comment: |
+      A helper with no connection of its own. It drives entities that Z-Wave JS owns
+      and is available while any of them is, so there's nothing to test at set-up.
+      Z-Wave JS can load after it at boot, and the group waits for the members.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: |
+      A failed multicast is retried once, then the command goes to each member
+      through its own zwave_js action with blocking=True, so the member's
+      HomeAssistantError reaches the caller.
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: |
+      The integration has no authentication.
+  test-coverage: done
+
+  # Gold
+  devices:
+    status: done
+    comment: |
+      Each group is a service device (entry_type service) named after its entry. The
+      entity takes the device's name (name None), so the friendly name and entity ID
+      are the group's name, as before.
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: |
+      A helper made by the user from existing Z-Wave JS entities. There's nothing on
+      the network to discover.
+  discovery-update-info:
+    status: exempt
+    comment: |
+      The integration has no discovery.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: |
+      One static device per config entry (the group), created and removed with the
+      entry. Its members change through the options flow, which reloads the entry.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: |
+      Each config entry has one entity, the group itself, which is why the entry
+      exists.
+  entity-translations:
+    status: exempt
+    comment: |
+      The only entity uses the device name (name None), and the device is named by
+      the user in the config flow (the entry title).
+  exception-translations:
+    status: exempt
+    comment: |
+      The integration raises no exceptions of its own. Action errors are the
+      members' own (translated) zwave_js errors, and flow errors use translated
+      error and abort keys.
+  icon-translations:
+    status: exempt
+    comment: |
+      The group sets no icons. It uses the default icon of its domain and device
+      class, like its members.
+  reconfiguration-flow:
+    status: exempt
+    comment: |
+      Every setting (members, travel time, verify delay) is an option, changed in
+      the options flow. entry.data is empty, so there's nothing left to reconfigure.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: |
+      One static device per config entry (the group), tied to the entry's lifecycle:
+      Home Assistant removes it with the entry.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: |
+      The integration opens no HTTP or websocket session. It reuses the client
+      Z-Wave JS already connected, which Z-Wave JS builds on Home Assistant's
+      shared aiohttp session.
+  strict-typing: done

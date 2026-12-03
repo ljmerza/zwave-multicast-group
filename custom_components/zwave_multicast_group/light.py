@@ -16,7 +16,6 @@ from homeassistant.components.light import (
     LightEntity,
     LightEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_SUPPORTED_FEATURES,
     SERVICE_TURN_OFF,
@@ -26,6 +25,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import ZwaveMulticastGroupConfigEntry
 from .commands import Command
 from .const import CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY
 from .entity import ZwaveMulticastGroupEntity
@@ -35,7 +35,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: ZwaveMulticastGroupConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the multicast group light."""
@@ -47,7 +47,7 @@ class ZwaveMulticastGroupLight(ZwaveMulticastGroupEntity, LightEntity):
 
     _group_domain = "light"
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry) -> None:
         """Set up from the config entry options."""
         super().__init__(entry, int(entry.options.get(CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY)))
 

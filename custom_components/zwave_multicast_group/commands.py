@@ -91,14 +91,14 @@ def zwave_value(cmd: Command, member: Member) -> Any:
     return ONE_BY_ONE
 
 
-def value_data(cmd: Command, member: Member) -> dict:
+def value_data(cmd: Command, member: Member) -> dict[str, Any]:
     """The value ``cmd`` sets on ``member``: its stop value or its targetValue."""
     return stop_value_data(member) if cmd.stop else target_value_data(member.ref)
 
 
 def plan(
     cmd: Command, members: list[Member]
-) -> tuple[list[tuple[Any, dict, list[Member]]], list[Member]]:
+) -> tuple[list[tuple[Any, dict[str, Any], list[Member]]], list[Member]]:
     """Split members into (value, value_data, batch) multicasts and one-by-one singles."""
     eligible: list[Member] = []
     excluded: list[Member] = []
@@ -113,7 +113,7 @@ def plan(
     ], singles + excluded
 
 
-def multicast_options(cmd: Command, batch: list[Member]) -> dict | None:
+def multicast_options(cmd: Command, batch: list[Member]) -> dict[str, Any] | None:
     """Set-value options for a light batch: a transition, like HA's zwave_js light.
 
     HA sends ``transitionDuration`` ("<n>s", or "default" with no transition) only to a

@@ -26,19 +26,24 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import datetime
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
+from zwave_js_server.client import Client
 from zwave_js_server.const import SET_VALUE_SUCCESS
 from zwave_js_server.exceptions import BaseZwaveJSServerError
+from zwave_js_server.model.node import Node
+from zwave_js_server.model.value import ValueDataType
 from zwave_js_server.util.multicast import async_multicast_set_value
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
@@ -55,16 +60,21 @@ from .const import (
     ATTR_LAST_VERIFY,
     ATTR_MULTICAST_FAILURES,
     CONF_ENTITIES,
+    DOMAIN,
     VERIFY_REPORT_WAIT,
     ZWAVE_JS_DOMAIN,
 )
 from .members import (
     Member,
     member_value,
+    multicast_key,
     parse_unique_id,
     stop_value_ids,
     target_value_id,
 )
+
+if TYPE_CHECKING:
+    from . import ZwaveMulticastGroupConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,27 +85,35 @@ class _Resolved:
     def __init__(self) -> None:
         self.members: list[Member] = []
         self.unresolved: list[str] = []
-        self.clients: dict[str, Any] = {}  # zwave_js entry_id -> zwave_js_server Client
-        self.nodes: dict[str, Any] = {}  # entity_id -> zwave_js_server Node
+        self.clients: dict[str, Client] = {}  # zwave_js entry_id -> its client
+        self.nodes: dict[str, Node] = {}  # entity_id -> its node
 
 
 class ZwaveMulticastGroupEntity(Entity):
     """Base for a group entity that drives its Z-Wave JS members with multicast."""
 
+    _attr_has_entity_name = True
     _attr_should_poll = False
     _group_domain: str  # "cover", "light", ... (the members' and the group's domain)
 
-    def __init__(self, entry: ConfigEntry, settle_time: float) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry, settle_time: float) -> None:
         """Set up from the config entry options."""
-        self._attr_name = entry.title
+        # Each group is a service device named after the entry, and the entity takes the
+        # device's name, so the friendly name and entity ID stay the group's name.
+        self._attr_name = None
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        self._entry = entry
         self._attr_unique_id = entry.entry_id
         self._entity_ids: list[str] = list(entry.options[CONF_ENTITIES])
         self._settle_time = settle_time
 
-        self._generation = 0  # bumped by every command; a stale verify gives up
         self._cancel_settle: Callable[[], None] | None = None
-        self._verify_task: asyncio.Task | None = None
-        self._pending_verify: list[tuple[Member, Any]] = []
+        self._verify_task: asyncio.Task[None] | None = None
+        self._pending_verify: list[tuple[Member, Node]] = []
         self._pending_command: Command | None = None
 
         self._last_command: str | None = None
@@ -103,10 +121,15 @@ class ZwaveMulticastGroupEntity(Entity):
         self._last_verify: str | None = None
         self._multicast_failures = 0
 
+        self._seen_available = False
+        self._unavailable_logged = False
+
     # ------------------------------------------------------------------ lifecycle
 
     async def async_added_to_hass(self) -> None:
         """Follow the members' states."""
+        self._entry.runtime_data.entity = self
+        self._async_log_availability()
         self.async_on_remove(
             async_track_state_change_event(
                 self.hass, self._entity_ids, self._async_member_changed
@@ -116,10 +139,28 @@ class ZwaveMulticastGroupEntity(Entity):
     async def async_will_remove_from_hass(self) -> None:
         """Cancel the settle timer and any verify in flight."""
         self._cancel_timers()
+        if self._entry.runtime_data.entity is self:
+            self._entry.runtime_data.entity = None
 
     @callback
     def _async_member_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self._async_log_availability()
         self.async_write_ha_state()
+
+    @callback
+    def _async_log_availability(self) -> None:
+        """Log once when the group goes unavailable and once when it's back.
+
+        Not at start-up: members are often unavailable until Z-Wave JS has loaded.
+        """
+        if self.available:
+            if self._unavailable_logged:
+                _LOGGER.info("%s is available again", self.entity_id)
+                self._unavailable_logged = False
+            self._seen_available = True
+        elif self._seen_available and not self._unavailable_logged:
+            _LOGGER.info("%s is unavailable because none of its members are", self.entity_id)
+            self._unavailable_logged = True
 
     # ------------------------------------------------------------------ state
 
@@ -170,12 +211,11 @@ class ZwaveMulticastGroupEntity(Entity):
         entity_ids: list[str] | None = None,
     ) -> None:
         """Multicast ``cmd`` to every batch, one by one to the rest, then verify."""
-        self._generation += 1
-        self._cancel_timers()
+        self._cancel_timers()  # a newer command takes over: drop the old verify
         resolved = self._resolve(entity_ids)
         batches, singles = plan(cmd, resolved.members)
         one_by_one = [m.entity_id for m in singles] + resolved.unresolved
-        delivered: list[tuple[Member, Any]] = []
+        delivered: list[tuple[Member, Node]] = []
         failed = 0
         retried = 0
 
@@ -233,14 +273,19 @@ class ZwaveMulticastGroupEntity(Entity):
             await self._async_one_by_one(cmd, one_by_one + backstop)
 
     async def _async_multicast(
-        self, resolved: _Resolved, cmd: Command, value: Any, data: dict, batch: list[Member]
+        self,
+        resolved: _Resolved,
+        cmd: Command,
+        value: Any,
+        data: dict[str, Any],
+        batch: list[Member],
     ) -> tuple[bool, str]:
         """One multicast attempt; (landed, reason)."""
         try:
             result = await async_multicast_set_value(
                 client=resolved.clients[batch[0].entry_id],
                 new_value=value,
-                value_data=data,
+                value_data=cast(ValueDataType, data),
                 nodes=[resolved.nodes[m.entity_id] for m in batch],
                 options=multicast_options(cmd, batch),
             )
@@ -252,7 +297,6 @@ class ZwaveMulticastGroupEntity(Entity):
     @callback
     def _async_cancel(self, label: str) -> None:
         """Drop the command in flight (its settle window and verify)."""
-        self._generation += 1
         self._cancel_timers()
         self._pending_command = None
         self._last_command = label
@@ -278,14 +322,12 @@ class ZwaveMulticastGroupEntity(Entity):
         self.async_write_ha_state()
         if self._pending_verify and self._pending_command is not None:
             self._verify_task = self.hass.async_create_background_task(
-                self._async_verify(self._generation, self._pending_command, self._pending_verify),
+                self._async_verify(self._pending_command, self._pending_verify),
                 f"{self.entity_id} multicast verify",
             )
         self._pending_verify = []
 
-    async def _async_verify(
-        self, generation: int, cmd: Command, delivered: list[tuple[Member, Any]]
-    ) -> None:
+    async def _async_verify(self, cmd: Command, delivered: list[tuple[Member, Node]]) -> None:
         """Ask each multicast member for its real value; re-send to any that missed."""
         for member, node in delivered:
             try:
@@ -293,8 +335,6 @@ class ZwaveMulticastGroupEntity(Entity):
             except BaseZwaveJSServerError as err:
                 _LOGGER.debug("%s: poll of %s failed: %s", self.entity_id, member.entity_id, err)
         await asyncio.sleep(VERIFY_REPORT_WAIT)
-        if generation != self._generation:
-            return  # a newer command took over
 
         missed = []
         for member, _node in delivered:
@@ -319,6 +359,22 @@ class ZwaveMulticastGroupEntity(Entity):
             await self._async_one_by_one(cmd, missed)
         except HomeAssistantError as err:
             _LOGGER.error("%s: re-send to %s failed: %s", self.entity_id, missed, err)
+
+    # ------------------------------------------------------------------ diagnostics
+
+    def diagnostics(self) -> dict[str, Any]:
+        """What the group would do right now: each member's Z-Wave value and batching."""
+        resolved = self._resolve()
+        return {
+            "entity_id": self.entity_id,
+            "available": self.available,
+            "attributes": self.extra_state_attributes,
+            "resolved_members": [
+                {**asdict(member), "multicast": multicast_key(member) is not None}
+                for member in resolved.members
+            ],
+            "unresolved_members": resolved.unresolved,
+        }
 
     # ------------------------------------------------------------------ helpers
 
@@ -350,7 +406,7 @@ class ZwaveMulticastGroupEntity(Entity):
             if ref is None or zwave_entry is None or zwave_entry.state is not ConfigEntryState.LOADED:
                 resolved.unresolved.append(entity_id)
                 continue
-            client = zwave_entry.runtime_data.client
+            client: Client = zwave_entry.runtime_data.client
             driver = client.driver
             node = driver.controller.nodes.get(ref.node_id) if driver is not None else None
             if node is None:

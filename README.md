@@ -118,12 +118,26 @@ Home Assistant 2026.10.4 with zwave-js-server-python 0.73.1.
 Settings → Devices & services → Helpers → Create helper → **Z-Wave Multicast Group**, then
 pick **Cover group**, **Fan group**, **Light group** or **Switch group**:
 
-- **Name**: becomes the entity, e.g. `cover.bonus_room_blinds`.
+- **Name**: becomes the entity, e.g. `cover.bonus_room_blinds`, and the group's device.
 - **Members**: two or more Z-Wave JS entities of that type.
 - **Travel time** (covers): seconds the slowest member needs end to end (default 60).
 - **Verify delay** (lights, switches, fans): seconds before the delivery check (default 5).
 
 Groups created by 0.1.x are migrated to cover groups on first start.
+
+To change the members, travel time or verify delay later, go to Settings → Devices & services
+→ **Z-Wave Multicast Group** and pick **Configure** on the group's entry. The group reloads with
+the new settings. A second group of the same type with the same members is refused. Two
+groups that already share members (0.2.0 allowed it) keep working, and their settings can still
+be changed.
+
+## Remove
+
+1. Settings → Devices & services → Helpers, open the group and pick **Delete**. Its entity
+   and device go with it. The members aren't touched.
+2. To remove the integration too, delete every group first, then remove **Z-Wave Multicast
+   Group** in HACS, or delete `custom_components/zwave_multicast_group` for a manual install.
+3. Restart Home Assistant.
 
 ## Attributes
 
@@ -134,6 +148,114 @@ Groups created by 0.1.x are migrated to cover groups on first start.
 | `last_delivery` | e.g. `multicast 2, one by one 0`; notes a retry, a failed multicast, a stop backstop |
 | `last_verify` | `pending`, `ok`, or `re-sent to <members>` |
 | `multicast_failures` | Failed multicast attempts (a retry counts too) since Home Assistant started |
+
+## Supported devices
+
+Any Z-Wave JS device whose entity fits one of the member types in [What it does](#what-it-does).
+That's roller shades and blinds (Window Covering or Multilevel Switch), in-wall dimmers and
+switches, plug-in modules and Multilevel Switch fan controllers. What decides it is the Z-Wave
+value behind the entity, not the brand or model, so the set-up form only offers Z-Wave JS
+entities of the group's type and refuses the ones it can't multicast to.
+
+The cover group runs live on a pair of Window Covering roller shades. Light, switch and fan
+groups are covered by the tests against a simulated Z-Wave JS.
+
+## How the group updates
+
+The group doesn't poll. Its state follows the members' state changes as Home Assistant gets
+them from Z-Wave JS, so it's as current as the members are. The only time it asks a device for
+anything is the delivery check after a command, which polls each member that got the
+multicast once. During a cover's travel time the group shows opening or closing itself,
+because Z-Wave JS reports multicast members at the target straight away.
+
+## Use cases
+
+- A pair or a row of roller shades that should move as one, so the bottoms stay level the whole
+  way.
+- Dimmers in one room, like pot lights split over two switches, that should come on together.
+- Plugs or switches that should flip at the same moment, like holiday lights on two outlets.
+- Ceiling fans in one open room that should change speed together.
+
+## Examples
+
+Close the shades together at sunset.
+
+```yaml
+automation:
+  - alias: Close the Bonus Room blinds at sunset
+    triggers:
+      - trigger: sun
+        event: sunset
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: cover.bonus_room_blinds
+```
+
+Bring a room's dimmers up together over two seconds (the transition goes out with the
+multicast when every dimmer in the batch supports it).
+
+```yaml
+action: light.turn_on
+target:
+  entity_id: light.den_pot_lights
+data:
+  brightness_pct: 60
+  transition: 2
+```
+
+Set two fans to the same speed.
+
+```yaml
+action: fan.set_percentage
+target:
+  entity_id: fan.living_room_fans
+data:
+  percentage: 66
+```
+
+## Known limitations
+
+- Multicast frames aren't acknowledged. The group only finds out that a member missed one at
+  the delivery check, after the travel time or verify delay, and then sends that member the
+  normal command, so it moves late.
+- Only non-secure, classic Z-Wave members share a multicast. S0 and S2 members, Long Range
+  members, and members on another controller or with a different value range get the normal
+  command one at a time.
+- If a multicast fails twice, every member in that batch gets its own command, which brings
+  back the stagger the group is there to avoid.
+- Members are stored by entity ID. A member that's deleted or gets a new entity ID drops out of
+  the group and raises a repair until you pick it again in the group's options.
+- The group uses Z-Wave JS's own client, which isn't a public API, so a Home Assistant release
+  that changes the Z-Wave JS internals can break it until this integration catches up.
+- `multicast_failures` counts from the last Home Assistant start.
+- Tilt, light color and fan presets aren't grouped. See [Not supported, on purpose](#not-supported-on-purpose).
+
+## Troubleshooting
+
+- **Members still start one after another.** Look at `last_delivery`. `one by one 2` means two
+  members didn't get the multicast. Download the diagnostics from the group's entry on the
+  integration page (⋮ → Download diagnostics) and check `resolved_members`. A member with
+  `"multicast": false` is secure or of unknown security (`security_class` other than -1) or Long
+  Range, and `unresolved_members` lists members whose Z-Wave JS entry isn't loaded or whose node
+  can't be found.
+- **`last_verify` says `re-sent to …`.** Those members missed the frame and got the normal
+  command after the check. Now and then is expected. If it's the same member every time,
+  look at its route and signal in Z-Wave JS.
+- **`multicast_failures` keeps going up.** The controller is rejecting the multicast, and
+  every command falls back to one by one. The reason is in the log at warning level.
+- **A repair says the group has members that no longer exist.** A member was deleted or its
+  entity ID changed. Pick **Configure** on the group's entry and choose the members again.
+- **The group is unavailable.** It's available while any member is, so every member is
+  unavailable. That's usually Z-Wave JS still loading, or the controller being offline.
+- **Debug logs.** Turn on debug logging from the integration's page, or add this to
+  `configuration.yaml` and reproduce the problem.
+
+  ```yaml
+  logger:
+    logs:
+      custom_components.zwave_multicast_group: debug
+  ```
 
 ## Development
 

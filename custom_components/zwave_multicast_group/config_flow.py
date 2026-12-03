@@ -8,7 +8,10 @@ from __future__ import annotations
 from collections.abc import Callable, Coroutine, Mapping
 from typing import Any, cast
 
+from homeassistant.config_entries import OptionsFlow
 from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.helpers.schema_config_entry_flow import (
     SchemaCommonFlowHandler,
@@ -38,7 +41,7 @@ from .members import member_value, parse_unique_id
 try:  # HA 2026.10+ validates flow schemas with probatio (voluptuous fork, same API)
     import probatio as vol
 except ImportError:  # pragma: no cover - older HA
-    import voluptuous as vol
+    import voluptuous as vol  # type: ignore[no-redef]
 
 # Gates and garage doors open access to the house; they stay on their own controls.
 UNSAFE_COVER_CLASSES = frozenset({"gate", "garage"})
@@ -97,6 +100,19 @@ def _member_error(group_type: str, entry: er.RegistryEntry | None, entity_id: st
     return None
 
 
+def _is_duplicate(
+    hass: HomeAssistant, group_type: str, entity_ids: list[str], own_entry_id: str | None
+) -> bool:
+    """Another group of this type already has exactly these members (in any order)."""
+    wanted = set(entity_ids)
+    return any(
+        entry.entry_id != own_entry_id
+        and entry.options.get(CONF_GROUP_TYPE) == group_type
+        and set(entry.options.get(CONF_ENTITIES, ())) == wanted
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 def validator(
     group_type: str,
 ) -> Callable[[SchemaCommonFlowHandler, dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]]:
@@ -108,10 +124,21 @@ def validator(
         entity_ids: list[str] = user_input[CONF_ENTITIES]
         if len(entity_ids) < 2:
             raise SchemaFlowError("too_few_entities")
-        ent_reg = er.async_get(handler.parent_handler.hass)
+        parent = handler.parent_handler
+        ent_reg = er.async_get(parent.hass)
         for entity_id in entity_ids:
             if error := _member_error(group_type, ent_reg.async_get(entity_id), entity_id):
                 raise SchemaFlowError(error)
+        if isinstance(parent, OptionsFlow):
+            # Only when the members change: 0.2.0 allowed duplicate pairs, and those
+            # still need their travel time / verify delay editable.
+            entry = parent.config_entry
+            if set(entity_ids) != set(entry.options.get(CONF_ENTITIES, ())) and _is_duplicate(
+                parent.hass, group_type, entity_ids, entry.entry_id
+            ):
+                raise SchemaFlowError("already_configured")
+        elif _is_duplicate(parent.hass, group_type, entity_ids, None):
+            raise AbortFlow("already_configured")
         key = _delay_field(group_type)[0]
         user_input[key] = int(user_input[key])
         return {CONF_GROUP_TYPE: group_type, **user_input}

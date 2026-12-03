@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 import math
+from typing import Any
 
 SWITCH_BINARY = 37
 SWITCH_MULTILEVEL = 38
@@ -150,9 +151,9 @@ def member_value(domain: str, ref: ValueRef | None) -> ValueRef | None:
     return check(ref) if check is not None else None
 
 
-def target_value_data(ref: ValueRef) -> dict:
+def target_value_data(ref: ValueRef) -> dict[str, Any]:
     """ValueDataType for the target position that matches a current position value."""
-    data: dict = {
+    data: dict[str, Any] = {
         "commandClass": ref.command_class,
         "endpoint": ref.endpoint,
         "property": TARGET_VALUE,
@@ -180,11 +181,11 @@ def stop_value_ids(ref: ValueRef) -> list[tuple[str, str]]:
     return []
 
 
-def stop_value_data(member: Member) -> dict:
+def stop_value_data(member: Member) -> dict[str, Any]:
     """ValueDataType for a member's stop value (it must have one)."""
     assert member.stop_property is not None
     ref = member.ref
-    data: dict = {
+    data: dict[str, Any] = {
         "commandClass": ref.command_class,
         "endpoint": ref.endpoint,
         "property": member.stop_property,
@@ -194,7 +195,7 @@ def stop_value_data(member: Member) -> dict:
     return data
 
 
-def multicast_key(member: Member) -> tuple | None:
+def multicast_key(member: Member) -> tuple[Hashable, ...] | None:
     """Members with the same key can share one multicast frame; None = never multicast.
 
     Only non-secure classic Z-Wave nodes are batched: S0 cannot multicast at all, S2
@@ -225,7 +226,7 @@ def partition(
     ``extra_key`` further splits batches (e.g. by the exact value and value ID a
     command sends).
     """
-    groups: dict[tuple, list[Member]] = {}
+    groups: dict[tuple[Hashable, ...], list[Member]] = {}
     singles: list[Member] = []
     for member in members:
         key = multicast_key(member)

@@ -123,3 +123,29 @@ async def test_member_that_missed_gets_resent(
     )
     await wait(hass, DELAY)
     assert member_calls == [("fan", "set_percentage", {"percentage": 75}, [FAN_B])]
+
+
+async def test_set_percentage_zero_turns_off(
+    hass: HomeAssistant, zwave, multicast, member_calls
+) -> None:
+    await _setup(hass)
+    set_fan(hass, FAN_A, 50)
+    set_fan(hass, FAN_B, 50)
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        "fan", "set_percentage", {"entity_id": GROUP, "percentage": 0}, blocking=True
+    )
+    assert multicast.call_args.kwargs["new_value"] == 0
+    assert hass.states.get(GROUP).state == "off"
+    assert hass.states.get(GROUP).attributes["last_command"] == "turn_off"
+    assert member_calls == []
+
+
+async def test_secure_member_is_turned_off_one_by_one(
+    hass: HomeAssistant, zwave, multicast, member_calls
+) -> None:
+    zwave.nodes[40].highest_security_class = 2  # S2 access control
+    await _setup(hass)
+    await hass.services.async_call("fan", "turn_off", {"entity_id": GROUP}, blocking=True)
+    assert multicast.call_count == 0
+    assert member_calls == [("fan", "turn_off", {}, [FAN_A, FAN_B])]

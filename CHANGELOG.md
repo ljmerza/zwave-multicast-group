@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The version in
 `custom_components/zwave_multicast_group/manifest.json` matches the release tag (without the `v`).
 
+## [0.3.0] - 2026-12-03
+
+Platinum on Home Assistant's integration quality scale (`quality_scale.yaml` has every rule
+and why each exemption applies). Existing groups keep their entity IDs, names and settings.
+
+### Added
+
+- Diagnostics with the group's options, each member's registry entry and state, and how the
+  group resolves and batches the members.
+- A repair issue while a member is missing from the entity registry (deleted, or its entity ID
+  changed). It clears once every member exists again.
+- One log line when a group goes unavailable and one when it's back.
+- A second group of the same type with the same members is refused. Existing pairs keep
+  working and their settings can still be changed.
+- The switch group mirrors its members' device class when they all agree, like the cover group.
+- `mypy --strict` in CI (settings in `mypy.ini`).
+- README sections on removing, supported devices, how the group updates, use cases, examples,
+  known limitations and troubleshooting.
+
+### Changed
+
+- `zwave-js-server-python>=0.73.1` is declared in the manifest. Home Assistant already ships it
+  for Z-Wave JS, so nothing new gets installed.
+- Each group is now a service device named after the group, and the entity uses
+  `has_entity_name` with the device's name. The friendly name and entity ID don't change, and
+  deleting the group deletes the device.
+
 ## [0.2.0] - 2026-10-31
 
 First release. 0.1.x were never published.
@@ -54,6 +81,7 @@ First release. 0.1.x were never published.
   the multicast.
 - Fallback to one command per member when the multicast fails.
 
+[Unreleased]: https://github.com/ljmerza/zwave-multicast-group/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/ljmerza/zwave-multicast-group/releases/tag/v0.2.0
 [0.1.1]: https://github.com/ljmerza/zwave-multicast-group/commit/44d6679
 [0.1.0]: https://github.com/ljmerza/zwave-multicast-group/commit/48a952c

@@ -13,10 +13,10 @@ from typing import Any
 from homeassistant.components.cover import (
     ATTR_CURRENT_POSITION,
     ATTR_POSITION,
+    CoverDeviceClass,
     CoverEntity,
     CoverEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_SUPPORTED_FEATURES,
@@ -30,6 +30,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import ZwaveMulticastGroupConfigEntry
 from .commands import Command
 from .const import CONF_TRAVEL_TIME, DEFAULT_TRAVEL_TIME
 from .entity import ZwaveMulticastGroupEntity
@@ -39,7 +40,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: ZwaveMulticastGroupConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the multicast group cover."""
@@ -51,7 +52,7 @@ class ZwaveMulticastGroupCover(ZwaveMulticastGroupEntity, CoverEntity):
 
     _group_domain = "cover"
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry) -> None:
         """Set up from the config entry options."""
         super().__init__(entry, int(entry.options.get(CONF_TRAVEL_TIME, DEFAULT_TRAVEL_TIME)))
         self._moving: str | None = None  # STATE_OPENING / STATE_CLOSING while travelling
@@ -102,10 +103,15 @@ class ZwaveMulticastGroupCover(ZwaveMulticastGroupEntity, CoverEntity):
         return features
 
     @property
-    def device_class(self) -> str | None:
+    def device_class(self) -> CoverDeviceClass | None:
         """The members' device class when they all agree."""
         classes = {s.attributes.get(ATTR_DEVICE_CLASS) for s in self._member_states()}
-        return classes.pop() if len(classes) == 1 else None
+        if len(classes) != 1 or not isinstance(device_class := classes.pop(), str):
+            return None
+        try:
+            return CoverDeviceClass(device_class)
+        except ValueError:
+            return None
 
     def _stoppable_members(self) -> list[str]:
         return [

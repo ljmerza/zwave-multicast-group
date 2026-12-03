@@ -15,11 +15,11 @@ from homeassistant.components.fan import (
     FanEntity,
     FanEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import SERVICE_TURN_OFF, SERVICE_TURN_ON, STATE_ON
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import ZwaveMulticastGroupConfigEntry
 from .commands import Command
 from .const import CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY
 from .entity import ZwaveMulticastGroupEntity
@@ -31,7 +31,7 @@ SERVICE_SET_PERCENTAGE = "set_percentage"
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: ZwaveMulticastGroupConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the multicast group fan."""
@@ -46,7 +46,7 @@ class ZwaveMulticastGroupFan(ZwaveMulticastGroupEntity, FanEntity):
         FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
     )
 
-    def __init__(self, entry: ConfigEntry) -> None:
+    def __init__(self, entry: ZwaveMulticastGroupConfigEntry) -> None:
         """Set up from the config entry options."""
         super().__init__(entry, int(entry.options.get(CONF_VERIFY_DELAY, DEFAULT_VERIFY_DELAY)))
 
