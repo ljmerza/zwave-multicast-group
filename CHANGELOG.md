@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The version in
 `custom_components/zwave_multicast_group/manifest.json` matches the release tag (without the `v`).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-03
 
 Platinum on Home Assistant's integration quality scale (`quality_scale.yaml` has every rule
 and why each exemption applies). Existing groups keep their entity IDs, names and settings.
