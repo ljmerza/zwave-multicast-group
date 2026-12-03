@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import logging
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 import pytest
@@ -337,3 +339,77 @@ async def test_one_by_one_service_for_each_command(
 ) -> None:
     entry = await _setup_group(hass)
     assert entry.runtime_data.entity._one_by_one_call(command) == expected
+
+
+async def test_a_new_command_cancels_the_verify_in_flight(
+    hass: HomeAssistant, zwave, multicast, one_by_one
+) -> None:
+    await _setup_group(hass)
+    await hass.services.async_call("cover", "close_cover", {"entity_id": GROUP}, blocking=True)
+    # The travel time is up and the verify is waiting for the members' reports.
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=TRAVEL + 1))
+    await hass.async_block_till_done()
+    for node_id in MEMBERS.values():
+        zwave.nodes[node_id].async_poll_value.assert_awaited_once()
+
+    set_member(hass, LEFT, 100)  # would count as a miss if the old verify carried on
+    await hass.services.async_call("cover", "open_cover", {"entity_id": GROUP}, blocking=True)
+    assert hass.states.get(GROUP).attributes["last_verify"] == "pending"
+    await _after_travel(hass)
+    assert one_by_one == []
+    assert hass.states.get(GROUP).attributes["last_verify"] == "ok"
+
+
+async def test_failed_poll_still_verifies(
+    hass: HomeAssistant, zwave, multicast, one_by_one, caplog: pytest.LogCaptureFixture
+) -> None:
+    from zwave_js_server.exceptions import FailedZWaveCommand
+
+    caplog.set_level(logging.DEBUG, logger="custom_components.zwave_multicast_group")
+    zwave.nodes[143].async_poll_value.side_effect = FailedZWaveCommand("msg", 202, "no answer")
+    await _setup_group(hass)
+    await hass.services.async_call("cover", "close_cover", {"entity_id": GROUP}, blocking=True)
+    await _after_travel(hass)
+    assert f"poll of {LEFT} failed" in caplog.text
+    assert hass.states.get(GROUP).attributes["last_verify"] == "ok"
+    assert one_by_one == []
+
+
+async def test_failed_resend_is_logged(
+    hass: HomeAssistant, zwave, multicast, caplog: pytest.LogCaptureFixture
+) -> None:
+    from zwave_js_server.const import SetValueStatus
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.zwave_multicast_group import entity as group_entity
+
+    await _setup_group(hass)
+
+    async def _left_misses(client, new_value, value_data, nodes=None, options=None):
+        set_member(hass, RIGHT, 0)
+        return SimpleNamespace(status=SetValueStatus.SUCCESS, message=None)
+
+    async def _resend_fails(self, cmd, entity_ids):
+        raise HomeAssistantError("node is dead")
+
+    multicast.side_effect = _left_misses
+    await hass.services.async_call("cover", "close_cover", {"entity_id": GROUP}, blocking=True)
+    with patch.object(group_entity.ZwaveMulticastGroupEntity, "_async_one_by_one", _resend_fails):
+        await _after_travel(hass)
+    assert f"re-send to ['{LEFT}'] failed: node is dead" in caplog.text
+    assert hass.states.get(GROUP).attributes["last_verify"] == f"re-sent to {LEFT}"
+
+
+@pytest.mark.parametrize("no_driver", [False, True])
+async def test_member_whose_node_is_gone_is_sent_one_by_one(
+    hass: HomeAssistant, zwave, multicast, one_by_one, no_driver: bool
+) -> None:
+    await _setup_group(hass)
+    if no_driver:  # Z-Wave JS lost its driver: nothing resolves
+        zwave.client.driver = None
+    else:  # node 143 was removed from the controller
+        del zwave.nodes[143]
+    await hass.services.async_call("cover", "close_cover", {"entity_id": GROUP}, blocking=True)
+    assert multicast.call_count == 0
+    assert one_by_one == [(0, [LEFT, RIGHT])]
