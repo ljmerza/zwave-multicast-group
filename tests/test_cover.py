@@ -7,7 +7,6 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 import pytest
 
 from homeassistant.core import HomeAssistant
@@ -16,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.zwave_multicast_group.commands import Command
 from custom_components.zwave_multicast_group.const import DOMAIN
 
-from .conftest import LEFT, MEMBERS, RIGHT, set_member
+from .conftest import LEFT, MEMBERS, RIGHT, MockConfigEntry, async_fire_time_changed, set_member
 
 GROUP = "cover.bonus_blinds"
 TRAVEL = 45
