@@ -5,10 +5,12 @@
 - switches 30/31: Binary Switch plugs
 - fans 40/41: Multilevel Switch fans; 42: a fan HA drives with a 3-speed table
 
-Run: uv run --no-project --python 3.14 \
-       --with pytest-homeassistant-custom-component==0.13.375 \
-       --with zwave-js-server-python==0.73.1 pytest -q
-(0.13.375 pins homeassistant==2026.10.4; bump both together.)
+Run on the newest HA (2026.12.0) and the oldest supported (2026.10.0):
+  uv run --no-project --python 3.14 --with pytest-homeassistant==2026.12.0 \
+    --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 pytest -q
+  uv run --no-project --python 3.14 --with pytest-homeassistant-custom-component==0.13.371 \
+    --with zwave-js-server-python==0.73.1 pytest -q
+The harness pins homeassistant; see CLAUDE.md for what to bump together.
 """
 
 from __future__ import annotations
@@ -18,10 +20,16 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
+
+# HA 2026.11 moved the test harness into core as pytest-homeassistant. The test files import
+# these two from here so the suite runs on either package.
+try:
+    from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+except ImportError:  # HA 2026.10: pytest-homeassistant-custom-component
+    from pytest_homeassistant_custom_component.common import (
+        MockConfigEntry,
+        async_fire_time_changed,
+    )
 
 from homeassistant.components.cover import CoverEntityFeature
 from homeassistant.config_entries import ConfigEntryState

@@ -24,23 +24,37 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
-      # Settings are in mypy.ini. Same pins as the pytest job.
+      # Settings are in mypy.ini. Same pins as the pytest job's newest HA.
       - run: >-
           uv run --no-project --python 3.14
-          --with pytest-homeassistant-custom-component==0.13.375
-          --with zwave-js-server-python==0.73.1
+          --with pytest-homeassistant==2026.12.0
+          --with zwave-js-server-python==0.75.0
+          --with aiohasupervisor==0.11.0
           --with mypy
           mypy
 
   pytest:
-    name: Pytest
+    name: Pytest (HA ${{ matrix.ha }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # The oldest supported HA (hacs.json) and the newest. The harness pins homeassistant:
+      # pytest-homeassistant-custom-component 0.13.371 = 2026.10.0 (it ends at 2026.10.4),
+      # then core's pytest-homeassistant, whose version is the HA version. Bump it together
+      # with zwave-js-server-python (zwave_js's pin for that HA) and aiohasupervisor (HA's pin;
+      # zwave_js imports hassio, and only pytest-homeassistant-custom-component installs it).
+      matrix:
+        include:
+          - ha: "2026.10.0"
+            with: >-
+              --with pytest-homeassistant-custom-component==0.13.371
+              --with zwave-js-server-python==0.73.1
+          - ha: "2026.12.0"
+            with: >-
+              --with pytest-homeassistant==2026.12.0
+              --with zwave-js-server-python==0.75.0
+              --with aiohasupervisor==0.11.0
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
-      # The plugin pins homeassistant; 0.13.375 = 2026.10.4. Bump both together.
-      - run: >-
-          uv run --no-project --python 3.14
-          --with pytest-homeassistant-custom-component==0.13.375
-          --with zwave-js-server-python==0.73.1
-          pytest -q -p no:cacheprovider
+      - run: uv run --no-project --python 3.14 ${{ matrix.with }} pytest -q -p no:cacheprovider

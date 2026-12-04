@@ -53,21 +53,38 @@ multicast frame so they act together. One config entry = one group of one domain
 
 ## Tests
 
+CI (`test.yml`) runs pytest on the `hacs.json` minimum (HA 2026.10.0) and the newest HA
+(2026.12.0), and mypy on the newest:
+
 ```bash
+# newest HA, 2026.12.0
 uv run --no-project --python 3.14 \
-  --with pytest-homeassistant-custom-component==0.13.375 \
+  --with pytest-homeassistant==2026.12.0 \
+  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 \
+  pytest -q -p no:cacheprovider -W ignore::RuntimeWarning
+# oldest supported HA, 2026.10.0
+uv run --no-project --python 3.14 \
+  --with pytest-homeassistant-custom-component==0.13.371 \
   --with zwave-js-server-python==0.73.1 pytest -q -p no:cacheprovider -W ignore::RuntimeWarning
 uv run --no-project --with ruff ruff check .
 uv run --no-project --python 3.14 \
-  --with pytest-homeassistant-custom-component==0.13.375 \
-  --with zwave-js-server-python==0.73.1 --with mypy mypy   # strict, settings in mypy.ini
+  --with pytest-homeassistant==2026.12.0 \
+  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 \
+  --with mypy mypy   # strict, settings in mypy.ini
 ```
 
 Pure modules alone: `uv run --no-project --with pytest pytest -q --noconftest
 tests/test_members.py tests/test_commands.py`.
 
-The plugin pins `homeassistant` (0.13.375 = 2026.10.4), so bump it with HA. Never
-`pip install --user` on z2; use `uv run`.
+- The harness pins `homeassistant`. pytest-homeassistant-custom-component ended at 0.13.375
+  (HA 2026.10.4; 0.13.371 = 2026.10.0). From HA 2026.11 it's core's `pytest-homeassistant`,
+  whose version is the HA version. Bump it together with `zwave-js-server-python` (zwave_js's
+  pin for that HA) and `aiohasupervisor` (HA's pin; zwave_js imports hassio, and only the old
+  harness installs it). Never install both harnesses in one environment.
+- `tests/conftest.py` imports `MockConfigEntry` and `async_fire_time_changed` from whichever
+  harness is installed; test files import them from `.conftest`. `pytest.ini` has
+  `-p no:respx`, as pytest-homeassistant's README asks.
+- Never `pip install --user` on z2; use `uv run`.
 
 ## Deploy
 

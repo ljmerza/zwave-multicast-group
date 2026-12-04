@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from unittest.mock import patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 import pytest
 
 from homeassistant.config_entries import ConfigEntryState
@@ -18,7 +17,7 @@ from homeassistant.helpers import (
 
 from custom_components.zwave_multicast_group.const import DOMAIN
 
-from .conftest import HOME_ID, LEFT, PLUG_A, PLUG_B, RIGHT, set_member, setup_group
+from .conftest import HOME_ID, LEFT, PLUG_A, PLUG_B, RIGHT, MockConfigEntry, set_member, setup_group
 
 GROUP = "cover.bonus_blinds"
 

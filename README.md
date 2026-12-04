@@ -91,8 +91,8 @@ What each command sends mirrors Home Assistant's own zwave_js entities:
 
 ## Install
 
-Needs Home Assistant 2026.10 or newer with the Z-Wave JS integration set up. Tested on
-Home Assistant 2026.10.4 with zwave-js-server-python 0.73.1.
+Needs Home Assistant 2026.10 or newer with the Z-Wave JS integration set up. The tests run on
+Home Assistant 2026.10.0 (zwave-js-server-python 0.73.1) and 2026.12.0 (0.75.0).
 
 ### HACS
 
@@ -262,8 +262,12 @@ data:
 ```bash
 # pure helpers only
 uv run --no-project --with pytest pytest -q --noconftest tests/test_members.py tests/test_commands.py
-# everything, against a real in-memory Home Assistant (plugin pins homeassistant==2026.10.4)
+# everything, against a real in-memory Home Assistant 2026.12.0 (the harness pins homeassistant)
 uv run --no-project --python 3.14 \
-  --with pytest-homeassistant-custom-component==0.13.375 \
+  --with pytest-homeassistant==2026.12.0 \
+  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 pytest -q
+# the oldest supported, Home Assistant 2026.10.0
+uv run --no-project --python 3.14 \
+  --with pytest-homeassistant-custom-component==0.13.371 \
   --with zwave-js-server-python==0.73.1 pytest -q
 ```

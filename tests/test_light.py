@@ -5,12 +5,18 @@ from __future__ import annotations
 from datetime import timedelta
 from types import SimpleNamespace
 
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .conftest import COLOR_BULB, DIM_A, DIM_B, set_light, setup_group, wait
+from .conftest import (
+    COLOR_BULB,
+    DIM_A,
+    DIM_B,
+    async_fire_time_changed,
+    set_light,
+    setup_group,
+    wait,
+)
 
 GROUP = "light.den"
 DELAY = 5
