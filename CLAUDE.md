@@ -53,24 +53,20 @@ multicast frame so they act together. One config entry = one group of one domain
 
 ## Tests
 
-CI (`test.yml`) runs pytest on the `hacs.json` minimum (HA 2026.10.0) and the newest HA
-(2026.12.0), and mypy on the newest:
+CI (`ci.yml`) runs pytest twice and mypy on the newest: `requirements_test_min.txt` is the
+`hacs.json` minimum (HA 2026.10.0) and `requirements_test.txt` is the newest HA (2026.12.0).
+Run it the same way, one fresh venv per file, because the two harnesses can't be installed
+together:
 
 ```bash
-# newest HA, 2026.12.0
-uv run --no-project --python 3.14 \
-  --with pytest-homeassistant==2026.12.0 \
-  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 \
-  pytest -q -p no:cacheprovider -W ignore::RuntimeWarning
+# newest HA, 2026.12.0, then mypy in the same venv
+uv venv -p 3.14 --clear .venv && uv pip install --prerelease allow -r requirements_test.txt
+.venv/bin/pytest -W ignore::RuntimeWarning
+uv pip install mypy && .venv/bin/mypy   # strict, settings in mypy.ini
 # oldest supported HA, 2026.10.0
-uv run --no-project --python 3.14 \
-  --with pytest-homeassistant-custom-component==0.13.371 \
-  --with zwave-js-server-python==0.73.1 pytest -q -p no:cacheprovider -W ignore::RuntimeWarning
-uv run --no-project --with ruff ruff check .
-uv run --no-project --python 3.14 \
-  --with pytest-homeassistant==2026.12.0 \
-  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 \
-  --with mypy mypy   # strict, settings in mypy.ini
+uv venv -p 3.14 --clear .venv && uv pip install --prerelease allow -r requirements_test_min.txt
+.venv/bin/pytest -W ignore::RuntimeWarning
+uvx ruff check .
 ```
 
 Pure modules alone: `uv run --no-project --with pytest pytest -q --noconftest
@@ -78,13 +74,28 @@ tests/test_members.py tests/test_commands.py`.
 
 - The harness pins `homeassistant`. pytest-homeassistant-custom-component ended at 0.13.375
   (HA 2026.10.4; 0.13.371 = 2026.10.0). From HA 2026.11 it's core's `pytest-homeassistant`,
-  whose version is the HA version. Bump it together with `zwave-js-server-python` (zwave_js's
-  pin for that HA) and `aiohasupervisor` (HA's pin; zwave_js imports hassio, and only the old
-  harness installs it). Never install both harnesses in one environment.
+  whose version is the HA version. Bump it in the requirements file together with
+  `zwave-js-server-python` (zwave_js's pin for that HA) and `aiohasupervisor` (HA's pin;
+  zwave_js imports hassio, and only the old harness installs it).
 - `tests/conftest.py` imports `MockConfigEntry` and `async_fire_time_changed` from whichever
   harness is installed; test files import them from `.conftest`. `pytest.ini` has
-  `-p no:respx`, as pytest-homeassistant's README asks.
-- Never `pip install --user` on z2; use `uv run`.
+  `-p no:respx`, as pytest-homeassistant's README asks; collection fails without it.
+- Never `pip install --user` on z2; use uv.
+
+## CI and releases
+
+`ci.yml` and `release.yml` call the shared workflows in `ljmerza/misc-actions`; `stale.yml` closes
+stale issues. CI is hassfest, HACS, Ruff, pytest on both HA versions and mypy.
+
+To release:
+
+1. Bump `version` in `custom_components/zwave_multicast_group/manifest.json`.
+2. Add a `## [X.Y.Z] - YYYY-MM-DD` section to `CHANGELOG.md`, plus its link at the bottom.
+3. Merge to `main`, then `git tag vX.Y.Z` on that commit and `git push origin vX.Y.Z`.
+
+`release.yml` fails if the tag doesn't match the manifest, runs both test runs, then publishes
+"Z-Wave Multicast Group vX.Y.Z" with the CHANGELOG section as the notes. There's no zip: HACS
+installs from the tag's source.
 
 ## Deploy
 

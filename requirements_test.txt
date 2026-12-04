@@ -1,0 +1,9 @@
+# CI test dependencies for the newest Home Assistant the suite is checked against.
+# pytest-homeassistant 2026.12.0 pins homeassistant==2026.12.0, pytest and its plugins;
+# don't pin those separately. Bump all three together with HA.
+pytest-homeassistant==2026.12.0
+# The manifest requirement, at zwave_js's pin for this HA (the test hass doesn't install it).
+zwave-js-server-python==0.75.0
+# zwave_js imports hassio, which needs this; pytest-homeassistant only installs it with the
+# bluetooth extra. HA 2026.12.0's pin.
+aiohasupervisor==0.11.0

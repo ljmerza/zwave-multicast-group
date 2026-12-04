@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The version in
 `custom_components/zwave_multicast_group/manifest.json` matches the release tag (without the `v`).
 
+## [Unreleased]
+
+### Changed
+
+- CI runs on the shared workflows in `ljmerza/misc-actions` and tests on Home Assistant 2026.10.0
+  and 2026.12.0. Pushing a `v` tag publishes the release.
+
 ## [0.3.0] - 2026-12-03
 
 Platinum on Home Assistant's integration quality scale (`quality_scale.yaml` has every rule

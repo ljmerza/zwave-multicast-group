@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * 0"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # Hassfest, HACS, Ruff, pytest on the oldest and newest HA, and mypy --strict (mypy.ini).
+    uses: ljmerza/misc-actions/.github/workflows/ha-integration-ci.yml@v2
+    with:
+      test-matrix: >-
+        [{"name": "2026.10.0", "requirements-file": "requirements_test_min.txt"},
+         {"name": "2026.12.0", "requirements-file": "requirements_test.txt"}]
+      ruff: true
+      mypy: true
+      mypy-requirements-file: requirements_test.txt
+    secrets: inherit

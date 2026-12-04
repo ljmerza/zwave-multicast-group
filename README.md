@@ -2,8 +2,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
 [![GitHub Release](https://img.shields.io/github/v/release/ljmerza/zwave-multicast-group)](https://github.com/ljmerza/zwave-multicast-group/releases)
-[![Validate](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/validate.yml/badge.svg)](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/validate.yml)
-[![Test](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/test.yml/badge.svg)](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/test.yml)
+[![CI](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/ci.yml/badge.svg)](https://github.com/ljmerza/zwave-multicast-group/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/ljmerza/zwave-multicast-group)](LICENSE)
 
 A Home Assistant helper that groups Z-Wave JS covers, lights, switches or fans into one
@@ -263,11 +262,13 @@ data:
 # pure helpers only
 uv run --no-project --with pytest pytest -q --noconftest tests/test_members.py tests/test_commands.py
 # everything, against a real in-memory Home Assistant 2026.12.0 (the harness pins homeassistant)
-uv run --no-project --python 3.14 \
-  --with pytest-homeassistant==2026.12.0 \
-  --with zwave-js-server-python==0.75.0 --with aiohasupervisor==0.11.0 pytest -q
-# the oldest supported, Home Assistant 2026.10.0
-uv run --no-project --python 3.14 \
-  --with pytest-homeassistant-custom-component==0.13.371 \
-  --with zwave-js-server-python==0.73.1 pytest -q
+uv venv -p 3.14 --clear .venv && uv pip install --prerelease allow -r requirements_test.txt
+.venv/bin/pytest
+# the oldest supported, Home Assistant 2026.10.0, in a fresh venv
+uv venv -p 3.14 --clear .venv && uv pip install --prerelease allow -r requirements_test_min.txt
+.venv/bin/pytest
 ```
+
+To release, bump `version` in `manifest.json`, add the version's section to `CHANGELOG.md`, and
+push a `vX.Y.Z` tag. The Release workflow checks the tag against the manifest, runs the tests and
+publishes the GitHub release with the changelog section as its notes.
